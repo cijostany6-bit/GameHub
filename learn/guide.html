@@ -225,9 +225,11 @@ body {
       <a href="#doc-step-6-kubernetes-gitops">Step 6 — Local Kubernetes (kind) + Argo CD ✅ (2026-10-19)</a>
       <a href="#doc-step-7-security-gdpr">Step 7 — Security hardening &amp; GDPR ✅ (2026-10-19)</a>
       <a href="#doc-step-8-learn-site">Step 8 — /learn Documentation Site + PDF Export ✅ (2026-10-19)</a>
+      <a href="#doc-backup-restore-and-secrets">Backup, restore, and host secrets — readiness plan</a>
       <a href="#doc-decisions">Architecture decisions (ADRs)</a>
       <a href="#doc-glossary">Glossary — every abbreviation in GameHub</a>
       <a href="#doc-load-test">Load test — what a single t3.micro actually does ✅ (2026-10-19)</a>
+      <a href="#doc-ops-aws-connection">AWS connection &amp; operations — GameHub</a>
       <a href="#doc-runbook">Runbook — GameHub (prod)</a>
       <a href="#doc-slo">Service level objectives — GameHub</a>
       <a href="gamehub-guide.pdf">Download PDF</a>
@@ -259,9 +261,11 @@ body {
       <li><span class="toc-kind">STEP 6</span><a href="#doc-step-6-kubernetes-gitops">Step 6 — Local Kubernetes (kind) + Argo CD ✅ (2026-10-19)</a></li>
       <li><span class="toc-kind">STEP 7</span><a href="#doc-step-7-security-gdpr">Step 7 — Security hardening &amp; GDPR ✅ (2026-10-19)</a></li>
       <li><span class="toc-kind">STEP 8</span><a href="#doc-step-8-learn-site">Step 8 — /learn Documentation Site + PDF Export ✅ (2026-10-19)</a></li>
+      <li><span class="toc-kind">DOC</span><a href="#doc-backup-restore-and-secrets">Backup, restore, and host secrets — readiness plan</a></li>
       <li><span class="toc-kind">DOC</span><a href="#doc-decisions">Architecture decisions (ADRs)</a></li>
       <li><span class="toc-kind">DOC</span><a href="#doc-glossary">Glossary — every abbreviation in GameHub</a></li>
       <li><span class="toc-kind">DOC</span><a href="#doc-load-test">Load test — what a single t3.micro actually does ✅ (2026-10-19)</a></li>
+      <li><span class="toc-kind">DOC</span><a href="#doc-ops-aws-connection">AWS connection &amp; operations — GameHub</a></li>
       <li><span class="toc-kind">DOC</span><a href="#doc-runbook">Runbook — GameHub (prod)</a></li>
       <li><span class="toc-kind">DOC</span><a href="#doc-slo">Service level objectives — GameHub</a></li>
       </ol>
@@ -758,6 +762,54 @@ docker-compose down</code></pre>
 <ol><li><em>&quot;You generated documentation from Markdown — why not use a static-site framework?&quot;</em> (dependency budget vs the rules this project actually needs)</li><li><em>&quot;How do you stop user- or author-supplied Markdown from injecting HTML?&quot;</em> (escape order and code-span placeholders)</li><li><em>&quot;How did you turn a web page into a paginated A4 PDF?&quot;</em> (print CSS + a headless browser that already exists on the machine)</li><li><em>&quot;Two independent websites live in one S3 bucket — how do you deploy one without deleting the other?&quot;</em> (prefix-scoped sync; never <code>--delete</code> the root)</li><li><em>&quot;Your health check passes and the page is wrong. How is that possible?&quot;</em> (a custom error response turning an origin 403 into a 200, and a smoke test whose only assertion held for both pages)</li></ol>
     </section>
 
+    <section class="doc md" id="doc-backup-restore-and-secrets">
+<h1 id="backup-restore-and-host-secrets-readiness-plan">Backup, restore, and host secrets — readiness plan</h1>
+<blockquote><p>GameHub currently runs MySQL <strong>in a container on the EC2 host</strong> (ADR-002) with a named Docker volume. This document defines <strong>backup/restore readiness</strong> for that reality, the <strong>migration path to RDS</strong> when durability requirements grow, and a <strong>plan to move runtime secrets off plaintext host files</strong> into AWS-managed stores. No live infrastructure changes are made by this document.</p></blockquote>
+<h2 id="1-current-state-what-exists-today">1) Current state (what exists today)</h2>
+<ul><li><strong>Database:</strong> MySQL 8.4 container; schema seeded from <code>db/init.sql</code>; schema evolution via <code>db/migrations/</code> and <code>scripts/migrate.sh</code>.</li><li><strong>Persistence:</strong> Docker named volume (see <code>docker-compose.yml</code>) on the instance’s root EBS volume (encrypted gp3, per <code>infra/backend.yaml</code>).</li><li><strong>Runtime config:</strong> <code>/opt/gamehub/.env</code> is written by EC2 user data at boot (Cognito ids, <code>CORS_ORIGIN</code>, DB passwords). File is host-local and <strong>not</strong> in Git/images, but it is still plaintext on disk for the root/compose workflow.</li><li><strong>Recovery posture:</strong> no automated DB backups, no multi-AZ, no managed patching — explicitly accepted in ADR-002. A host loss without a snapshot/backup means <strong>data loss</strong>.</li></ul>
+<h2 id="2-backup-readiness-container-on-ec2">2) Backup readiness (container-on-EC2)</h2>
+<h3 id="2-1-ebs-snapshots-host-volume-level">2.1 EBS snapshots (host/volume-level)</h3>
+<p><strong>Goal:</strong> point-in-time copy of the block device(s) holding Docker volumes.</p>
+<p><strong>Recommended baseline</strong></p>
+<ul><li>Enable <strong>EBS snapshots</strong> for the root volume (and any separate data volume if introduced later) on a schedule (e.g. daily) with retention aligned to RPO (e.g. 7–30 days).</li><li>Use <strong>AWS Backup</strong> or <strong>Data Lifecycle Manager (DLM)</strong> policies tagged to the GameHub instance/volumes (<code>Project=GameHub</code>, <code>Stage=prod</code>).</li><li>Prefer <strong>application-consistent</strong> practices for MySQL: snapshot during low write activity and/or after <code>FLUSH TABLES WITH READ LOCK</code> in a controlled window; at minimum, document that snapshots are crash-consistent and validate restores.</li></ul>
+<p><strong>Operator checks</strong></p>
+<pre><code class="language-bash"># Identify volumes attached to the instance
+aws ec2 describe-instances --region eu-central-1 --instance-ids &lt;i-...&gt; \
+  --query 'Reservations[].Instances[].BlockDeviceMappings[].Ebs.VolumeId' --output text
+
+# List recent snapshots for a volume
+aws ec2 describe-snapshots --region eu-central-1 --owner-ids self \
+  --filters Name=volume-id,Values=&lt;vol-...&gt; \
+  --query 'Snapshots | sort_by(@,&amp;StartTime)[-5:].{Id:SnapshotId,Time:StartTime,State:State}' --output table</code></pre>
+<h3 id="2-2-logical-database-backups-recommended-complement">2.2 Logical database backups (recommended complement)</h3>
+<p>EBS alone can be coarse for a single database. Add <strong>logical dumps</strong> for faster, portable restores:</p>
+<ul><li>Run <code>mysqldump --single-transaction --routines --triggers</code> (or equivalent) against the running MySQL container on a schedule (cron on host via SSM Run Command, or a sidecar/job).</li><li>Encrypt and store dumps in <strong>S3</strong> with SSE-KMS, versioning, lifecycle/retention, and least-privilege IAM (write-only from host role if possible; read restricted to restore operators).</li><li>Record: dump frequency, retention, encryption key, and tested restore procedure.</li></ul>
+<p><strong>Example (manual, from host over SSM session)</strong></p>
+<pre><code class="language-bash">cd /opt/gamehub
+docker compose exec -T db mysqldump -u root -p&quot;$MYSQL_ROOT_PASSWORD&quot; --single-transaction --databases gamehub \
+  | gzip &gt; /tmp/gamehub-$(date -u +%Y%m%dT%H%M%SZ).sql.gz
+# Upload to a dedicated backup bucket (operator-managed) — do not commit dumps</code></pre>
+<h2 id="3-restore-procedures">3) Restore procedures</h2>
+<h3 id="3-1-restore-from-ebs-snapshot">3.1 Restore from EBS snapshot</h3>
+<ol><li><strong>Decide scope:</strong> whole root volume restore (fastest to return to prior host state) vs attach a restored volume and copy only MySQL data.</li><li><strong>Create volume from snapshot</strong> in the same AZ (or copy snapshot if AZ/region constraints apply).</li><li><strong>Stop writes:</strong> stop the compose stack (<code>docker compose down</code>) to avoid divergence.</li><li><strong>Attach/mount</strong> restored volume (or replace root via AMI/instance workflow — higher risk; practice in non-prod first).</li><li><strong>Start stack</strong>, run <code>./scripts/migrate.sh</code> only if schema must catch up to application revision (migrations are checksummed/idempotent as designed).</li><li><strong>Validate:</strong> <code>GET /api/ready</code>, smoke checks, spot-check critical rows/counts, confirm alarm/canary recovery.</li></ol>
+<h3 id="3-2-restore-from-logical-dump">3.2 Restore from logical dump</h3>
+<ol><li>Provision empty DB (same MySQL major/minor line as source when possible).</li><li><code>gunzip -c dump.sql.gz | docker compose exec -T db mysql -u root -p&quot;$MYSQL_ROOT_PASSWORD&quot;</code></li><li>Run migrations if restoring an older schema snapshot to a newer app revision.</li><li>Validate as above.</li></ol>
+<h3 id="3-3-restore-drill-readiness-evidence">3.3 Restore drill (readiness evidence)</h3>
+<ul><li><strong>Quarterly (minimum):</strong> perform a restore into an isolated environment (or a cloned host/stack) and record: time to restore (RTO), data point achieved (RPO), and gaps found.</li><li>Track drills in ops notes/tickets; a backup that has never been restored is unproven.</li></ul>
+<h2 id="4-migration-path-to-rds-managed-database">4) Migration path to RDS (managed database)</h2>
+<p>When cost/ops trade-off changes (need automated backups, Multi-AZ, managed patching, point-in-time recovery):</p>
+<ol><li><strong>Provision</strong> Amazon RDS for MySQL in <code>eu-central-1</code> (Multi-AZ for HA), parameter group aligned with workload, storage autoscaling as needed, automated backups + PITR window per policy.</li><li><strong>Network:</strong> place RDS in private subnets; allow ingress from the app host/security group only (no public DB).</li><li><strong>Secrets:</strong> store master/app credentials in <strong>AWS Secrets Manager</strong> (rotation policy where applicable); remove plaintext DB passwords from host <code>.env</code> (see §5).</li><li><strong>Migrate data:</strong> dump/restore or AWS DMS for cutover; schedule a write freeze window for consistency.</li><li><strong>Cutover:</strong> update compose/app config to point <code>DB_HOST</code>/credentials to RDS endpoint; deploy; run smoke + <code>GET /api/ready</code>.</li><li><strong>Decommission</strong> in-container MySQL only after validation and a fallback snapshot/export exist.</li><li><strong>Update docs:</strong> ADR (superseding/augmenting ADR-002), runbook, and observability (RDS metrics/alarms).</li></ol>
+<h2 id="5-host-secret-migration-to-ssm-parameter-store-secrets-manager">5) Host secret migration to SSM Parameter Store / Secrets Manager</h2>
+<h3 id="5-1-target-end-state">5.1 Target end state</h3>
+<ul><li><strong>Secrets Manager:</strong> DB passwords (and any future API secrets) with encryption, access audit, and optional rotation.</li><li><strong>SSM Parameter Store:</strong> non-secret configuration if desired (e.g. feature flags) — not required; keep secrets in Secrets Manager.</li><li><strong>Host bootstrap:</strong> instance role granted <code>secretsmanager:GetSecretValue</code> (and <code>kms:Decrypt</code> if CMK) scoped to specific secret ARNs; user data or an entrypoint script fetches secrets at boot/deploy time and materializes env for Compose <strong>without</strong> baking secrets into the AMI or git.</li><li><strong>CI/CD:</strong> continue using OIDC; never store DB passwords in GitHub secrets unless explicitly required and scoped — prefer runtime fetch on host via IAM.</li></ul>
+<h3 id="5-2-migration-steps-staged-low-risk">5.2 Migration steps (staged, low risk)</h3>
+<ol><li><strong>Create secrets</strong> (one per logical secret or a structured JSON secret) in <code>eu-central-1</code>: e.g. <code>gamehub/prod/db-app</code>, <code>gamehub/prod/db-root</code>.</li><li><strong>Attach IAM policy</strong> to <code>gamehub-&lt;stage&gt;-ec2-role</code> allowing <code>secretsmanager:GetSecretValue</code> on those ARNs only (and KMS decrypt on the key).</li><li><strong>Update boot/deploy path:</strong> replace heredoc plaintext in user data / rollout with a fetch step (AWS CLI <code>secretsmanager get-secret-value</code> or a small helper) that writes a root-only env file or passes env to Compose.</li><li><strong>Rotate values</strong> after cutover (generate new strong passwords, update secret, restart DB/users as required) — plan for a brief maintenance window if credentials change.</li><li><strong>Remove plaintext sources:</strong> stop passing passwords as long-lived stack parameters stored outside a secure change process; prefer dynamic references/secure pipelines where feasible.</li><li><strong>Validate:</strong> redeploy, confirm <code>/api/ready</code>, confirm no secrets in git, images, or CloudFormation console-echoed outputs.</li></ol>
+<h3 id="5-3-interim-hardening-until-migration">5.3 Interim hardening (until migration)</h3>
+<ul><li>Restrict host access to SSM principals only; keep EBS encrypted (already in template).</li><li>Treat <code>/opt/gamehub/.env</code> permissions as sensitive (<code>root</code> readable only where possible).</li><li>Rotate DB/Cognito-related operational credentials on personnel/process changes.</li></ul>
+<h2 id="6-readiness-checklist">6) Readiness checklist</h2>
+<ul><li>☐ EBS snapshot policy (AWS Backup/DLM) enabled and tagged</li><li>☐ Logical DB dump job to encrypted S3 with retention</li><li>☐ Restore drill completed and documented (RTO/RPO)</li><li>☐ RDS migration decision recorded (date/trigger) even if deferred</li><li>☐ Secrets Manager secrets created + instance role scoped + boot path updated</li><li>☐ Plaintext host secrets removed/rotated after migration</li></ul>
+    </section>
+
     <section class="doc md" id="doc-decisions">
 <h1 id="architecture-decisions-adrs">Architecture decisions (ADRs)</h1>
 <p>Every non-obvious choice in this project, in the same shape: <strong>context</strong>, <strong>decision</strong>, <strong>consequences</strong> (including what it costs), <strong>rejected alternatives</strong>. The step documents (<code>docs/step-*.md</code>) tell the story of each phase; this file is the index of the decisions that story is made of.</p>
@@ -973,6 +1025,162 @@ aws logs filter-log-events --log-group-name /gamehub/prod/app \
   --filter-pattern '&quot;duration_ms&quot;' --start-time &lt;epoch-ms&gt; --end-time &lt;epoch-ms&gt;
 aws logs filter-log-events --log-group-name /gamehub/prod/nginx-access \
   --start-time &lt;epoch-ms&gt; --end-time &lt;epoch-ms&gt;</code></pre>
+    </section>
+
+    <section class="doc md" id="doc-ops-aws-connection">
+<h1 id="aws-connection-operations-gamehub">AWS connection &amp; operations — GameHub</h1>
+<blockquote><p>How to connect to, deploy, operate, and verify this project on AWS. This is an <strong>operator guide</strong>, not a claim that any given workstation is currently authenticated.</p></blockquote>
+<h2 id="current-environment-status-this-workspace">Current environment status (this workspace)</h2>
+<ul><li>AWS CLI: <strong>installed</strong> (<code>aws-cli/2.39.3</code>, <code>/opt/homebrew/bin/aws</code>). <code>aws --version</code> works.</li><li>Credentials/profile: <strong>not configured in this environment</strong> (<code>~/.aws</code> absent, no <code>AWS_PROFILE</code>/<code>AWS_ACCESS_KEY_ID</code>/<code>AWS_SESSION_TOKEN</code> observed). As a result, <strong><code>aws sts get-caller-identity</code> cannot succeed here until you authenticate</strong>.</li><li>Live AWS mutations: <strong>not performed</strong> from this workspace. All steps below are the verified project procedures; run them only from an account/profile you are authorized to use.</li></ul>
+<h2 id="prerequisites">Prerequisites</h2>
+<ul><li>AWS account with permissions for CloudFormation, Cognito, S3, CloudFront, EC2, IAM, Route 53, ACM (in <code>us-east-1</code> for CloudFront certs), SNS, CloudWatch, Lambda, EventBridge, SSM, and WAFv2 (if edge hardening is enabled).</li><li>GitHub repository admin access to configure the OIDC deploy role variables/secrets (see <a href="#cicd-github-oidc-deploy">Deploy</a>).</li><li>Docker (for local parity) and Node 22+ for local tooling.</li></ul>
+<h2 id="regions">Regions</h2>
+<div class="table-wrap"><table><thead><tr><th>Purpose</th><th>Region</th></tr></thead><tbody><tr><td>Primary application stacks (Cognito, site, backend, observability, GitHub OIDC)</td><td><code>eu-central-1</code></td></tr><tr><td>ACM certificate for CloudFront custom domain</td><td><code>us-east-1</code> (CloudFront requirement) — stack <code>gamehub-dns</code></td></tr></tbody></table></div>
+<p>Always pass <code>--region eu-central-1</code> for the primary stacks and <code>--region us-east-1</code> for <code>infra/dns.yaml</code>.</p>
+<h2 id="1-authenticate-aws-iam-identity-center-sso-recommended">1) Authenticate (AWS IAM Identity Center / SSO recommended)</h2>
+<p>Configure a named profile (example name <code>gamehub-prod</code>) and sign in:</p>
+<pre><code class="language-bash"># One-time profile setup (interactive)
+aws configure sso --profile gamehub-prod
+#   SSO start URL / SSO region: per your organization
+#   Account + role: the account/role that may deploy GameHub
+#   Default region: eu-central-1
+#   Default output: json
+
+# Sign in (refreshes cached SSO token)
+aws sso login --profile gamehub-prod
+
+# Use the profile for subsequent commands
+export AWS_PROFILE=gamehub-prod
+export AWS_REGION=eu-central-1</code></pre>
+<p>Alternative (temporary keys for a break-glass session only): <code>aws configure --profile gamehub-prod</code> or export <code>AWS_ACCESS_KEY_ID</code>/<code>AWS_SECRET_ACCESS_KEY</code>/<code>AWS_SESSION_TOKEN</code>. Prefer SSO; avoid long-lived keys.</p>
+<h2 id="2-verify-identity-and-target-account">2) Verify identity and target account</h2>
+<pre><code class="language-bash">aws sts get-caller-identity --profile &quot;${AWS_PROFILE:-default}&quot;
+# Expect: Account, Arn, UserId for the intended identity
+
+aws configure get region --profile &quot;${AWS_PROFILE:-default}&quot; || echo &quot;$AWS_REGION&quot;</code></pre>
+<p><strong>Blocker if this fails:</strong> expired SSO session (<code>aws sso login</code>), wrong profile, missing credentials, or no network access to AWS endpoints. Do not proceed with deploys until identity is confirmed.</p>
+<h2 id="3-cloudformation-stack-order-deploy">3) CloudFormation stack order (deploy)</h2>
+<p>All templates live in <a href="https://github.com/cijostany6-bit/GameHub/tree/main/infra/"><code>infra/</code></a>. Stack outputs feed the next stack (no manual id spreadsheet). Record outputs as you go.</p>
+<pre><code class="language-bash">export AWS_REGION=eu-central-1
+export ZONE_ID=&lt;route53-hosted-zone-id&gt;   # aws route53 list-hosted-zones
+
+# 1. Cognito user pool + app client
+aws cloudformation deploy --region &quot;$AWS_REGION&quot; \
+  --stack-name gamehub-cognito --template-file infra/cognito.yaml \
+  --parameter-overrides Stage=prod
+
+# Capture: CognitoUserPoolId, CognitoClientId (stack outputs)
+
+# 2. ACM certificate in us-east-1 (DNS validation handled by the stack)
+aws cloudformation deploy --region us-east-1 \
+  --stack-name gamehub-dns --template-file infra/dns.yaml \
+  --parameter-overrides \
+    DomainName=gamehub.worldofvpc.online \
+    HostedZoneId=&quot;$ZONE_ID&quot;
+
+# Capture: CertificateArn
+
+# 3. Site (S3 + CloudFront) — first pass WITHOUT API origin
+aws cloudformation deploy --region &quot;$AWS_REGION&quot; \
+  --stack-name gamehub-site --template-file infra/site.yaml \
+  --parameter-overrides \
+    Stage=prod \
+    CustomDomain=gamehub.worldofvpc.online \
+    CertificateArn=&lt;gamehub-dns CertificateArn&gt; \
+    HostedZoneId=&quot;$ZONE_ID&quot;
+
+# Capture: BucketName, DistributionId, SiteUrl, DistributionDomain
+
+# 4. Backend EC2 host (compose stack). Requires strong DB passwords.
+aws cloudformation deploy --region &quot;$AWS_REGION&quot; \
+  --stack-name gamehub-backend --template-file infra/backend.yaml \
+  --parameter-overrides \
+    Stage=prod \
+    CognitoUserPoolId=&lt;pool-id&gt; \
+    CognitoClientId=&lt;client-id&gt; \
+    SiteOrigin=&lt;https://distribution-domain-or-custom-origin-as-documented&gt; \
+    DbPassword=&lt;16+ chars&gt; \
+    RootDbPassword=&lt;16+ chars&gt;
+
+# Capture: InstanceId, OriginDomain, PublicIp
+
+# 5. Re-deploy site WITH API origin attached (repeat ALL params — omitted params revert to defaults)
+aws cloudformation deploy --region &quot;$AWS_REGION&quot; \
+  --stack-name gamehub-site --template-file infra/site.yaml \
+  --parameter-overrides \
+    Stage=prod \
+    BackendOriginDomain=&lt;backend OriginDomain&gt; \
+    CustomDomain=gamehub.worldofvpc.online \
+    CertificateArn=&lt;gamehub-dns CertificateArn&gt; \
+    HostedZoneId=&quot;$ZONE_ID&quot;
+
+# Publish static artifact
+AWS_REGION=$AWS_REGION ./scripts/deploy-frontend.sh
+
+# 6. Observability (deploy BEFORE agent writes first log line to avoid AlreadyExists log groups)
+aws cloudformation deploy --region &quot;$AWS_REGION&quot; \
+  --stack-name gamehub-observability --template-file infra/observability.yaml \
+  --capabilities CAPABILITY_NAMED_IAM \
+  --parameter-overrides \
+    Stage=prod \
+    InstanceId=&lt;InstanceId&gt; \
+    SiteUrl=https://gamehub.worldofvpc.online \
+    AlarmEmail=&lt;optional-you@example.com&gt;</code></pre>
+<p><strong>Notes:</strong> <code>SiteOrigin</code>/backend user-data behavior and custom-domain nuances are documented in <code>infra/backend.yaml</code> and <a href="decisions.html#adr-018">ADR-018</a>. Tear down in reverse stack order when decommissioning.</p>
+<h2 id="4-ci-cd-github-oidc-deploy">4) CI/CD (GitHub OIDC deploy)</h2>
+<p>The deploy workflow (<code>.github/workflows/deploy.yml</code>) assumes a scoped IAM role via OIDC (no stored AWS keys) and runs after a successful CI run on <code>main</code> for the tested commit.</p>
+<h3 id="one-time-infra">One-time infra</h3>
+<p>Deploy <code>infra/github-oidc.yaml</code> (role + trust policy restricted to this repo/branch as defined in the template) and capture the role ARN.</p>
+<h3 id="github-repository-variables-settings-secrets-and-variables-actions-variables">GitHub repository <strong>variables</strong> (Settings → Secrets and variables → Actions → Variables)</h3>
+<p>Set (names used by the workflow): <code>AWS_REGION</code>, <code>AWS_DEPLOY_ROLE_ARN</code>, <code>SITE_BUCKET</code>, <code>DISTRIBUTION_ID</code>, <code>INSTANCE_ID</code>, <code>COGNITO_USER_POOL_ID</code>, <code>COGNITO_CLIENT_ID</code>.</p>
+<h3 id="github-repository-secrets">GitHub repository <strong>secrets</strong></h3>
+<p><code>SMOKE_USER_EMAIL</code>, <code>SMOKE_USER_PASSWORD</code> — credentials for the dedicated Cognito smoke-test identity used by post-deploy verification (see <a href="decisions.html#adr-016">ADR-016</a> and <a href="runbook.html#8-escalation-and-evidence">runbook</a>).</p>
+<h3 id="manual-deploy">Manual deploy</h3>
+<p><code>workflow_dispatch</code> is enabled; it still checks out the intended ref per workflow logic — prefer letting CI gate production.</p>
+<h2 id="5-operate-and-access-the-host-no-ssh">5) Operate and access the host (no SSH)</h2>
+<p>Administration is via <strong>AWS Systems Manager (SSM)</strong> Session Manager / Run Command. The instance must be SSM-managed (instance profile includes <code>AmazonSSMManagedInstanceCore</code>, agent online).</p>
+<pre><code class="language-bash">export AWS_REGION=eu-central-1
+INSTANCE_ID=$(aws ec2 describe-instances --region &quot;$AWS_REGION&quot; \
+  --filters Name=tag:Name,Values=gamehub-prod* Name=instance-state-name,Values=running \
+  --query &quot;Reservations[].Instances[].InstanceId&quot; --output text | awk '{print $1}')
+
+# Interactive shell (requires Session Manager plugin locally for best UX; Run Command works without it)
+aws ssm start-session --target &quot;$INSTANCE_ID&quot; --region &quot;$AWS_REGION&quot;
+
+# One-off command
+aws ssm send-command --region &quot;$AWS_REGION&quot; --instance-ids &quot;$INSTANCE_ID&quot; \
+  --document-name AWS-RunShellScript \
+  --parameters 'commands=[&quot;docker compose -f /opt/gamehub/docker-compose.yml ps&quot;]' \
+  --query Command.CommandId --output text</code></pre>
+<p>Check command output with <code>aws ssm get-command-invocation --command-id &lt;id&gt; --instance-id &lt;id&gt;</code>.</p>
+<p><strong>Readiness/health from your workstation:</strong></p>
+<pre><code class="language-bash">curl -sS -o /dev/null -w '%{http_code}\n' https://gamehub.worldofvpc.online/
+curl -sS -o /dev/null -w '%{http_code}\n' https://gamehub.worldofvpc.online/api/health</code></pre>
+<h2 id="6-observability-validation">6) Observability validation</h2>
+<p>After <code>gamehub-observability</code> is deployed and traffic/schedules have run:</p>
+<pre><code class="language-bash"># Alarms present and not stuck in INSUFFICIENT_DATA unexpectedly
+aws cloudwatch describe-alarms --region &quot;$AWS_REGION&quot; \
+  --alarm-name-prefix gamehub-prod \
+  --query &quot;MetricAlarms[].{Name:AlarmName,State:StateValue,Reason:StateReason}&quot; --output table
+
+# Recent metric datapoints (examples)
+aws cloudwatch get-metric-statistics --region &quot;$AWS_REGION&quot; \
+  --namespace &quot;GameHub/prod&quot; --metric-name Requests \
+  --start-time &quot;$(date -u -v-1H +%FT%TZ 2&gt;/dev/null || date -u -d '1 hour ago' +%FT%TZ)&quot; \
+  --end-time &quot;$(date -u +%FT%TZ)&quot; --period 300 --statistics Sum
+
+# Invoke canary manually
+aws lambda invoke --region &quot;$AWS_REGION&quot; \
+  --function-name gamehub-prod-canary --log-type Tail /tmp/canary.out &gt;/dev/null &amp;&amp; cat /tmp/canary.out
+
+# Log groups exist with retention
+aws logs describe-log-groups --region &quot;$AWS_REGION&quot; \
+  --log-group-name-prefix /gamehub/prod --query 'logGroups[].{name:logGroupName,retention:retentionInDays}' --output table</code></pre>
+<p>See <a href="runbook.html">runbook</a> for per-alarm response and <a href="slo.html">slo</a> for objectives.</p>
+<h2 id="7-troubleshooting-connection-auth-issues">7) Troubleshooting connection/auth issues</h2>
+<div class="table-wrap"><table><thead><tr><th>Symptom</th><th>Likely cause</th><th>Fix</th></tr></thead><tbody><tr><td><code>Unable to locate credentials</code> / <code>ExpiredToken</code></td><td>No session or expired SSO token</td><td><code>aws sso login --profile …</code>, re-export <code>AWS_PROFILE</code></td></tr><tr><td><code>AccessDenied</code> on a specific API</td><td>Role missing permission or wrong account</td><td>Confirm <code>sts get-caller-identity</code>, review IAM/stack role policies</td></tr><tr><td><code>start-session</code> fails: target not connected</td><td>SSM agent offline, no network path, or missing instance policy</td><td>Check instance state, IAM instance profile, VPC endpoints/NAT as applicable; try Run Command to inspect from console/API if permitted</td></tr><tr><td>CloudFormation <code>AlreadyExists</code> for log groups</td><td>Agent created groups before observability stack</td><td>Deploy observability first; or import/adopt groups per AWS guidance (change-managed)</td></tr></tbody></table></div>
+<h2 id="related-documents">Related documents</h2>
+<ul><li><a href="runbook.html">Runbook</a> — alarm-by-alarm response</li><li><a href="backup-restore-and-secrets.html">Backup, restore &amp; secrets migration</a> — EBS/RDS path and SSM/Secrets Manager migration plan</li><li><a href="decisions.html">Decisions</a> — ADRs (Compose parity, MySQL-in-container, OIDC, etc.)</li><li><a href="step-4-auth-and-live.html">Step 4 — auth &amp; live</a>, <a href="step-5-observability.html">Step 5 — observability</a></li></ul>
     </section>
 
     <section class="doc md" id="doc-runbook">
