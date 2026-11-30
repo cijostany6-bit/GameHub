@@ -1,0 +1,130 @@
+AWSTemplateFormatVersion: "2010-09-09"
+
+# =========================================================
+# GameHub — optional WAFv2 Web ACL for CloudFront (edge)
+#
+# IMPORTANT
+# - CloudFront-scoped Web ACLs (scope: CLOUDFRONT) MUST be
+#   created in us-east-1.
+# - This template is provided as a hardening snippet/template
+#   for review and controlled rollout. It is NOT automatically
+#   wired into infra/site.yaml in this change set to avoid
+#   risky, unvalidated production mutations.
+#
+# Rollout (high level, manual/PR-reviewed):
+# 1. Deploy this stack in us-east-1:
+#      aws cloudformation deploy --region us-east-1 \
+#        --stack-name gamehub-waf --template-file infra/waf-edge.yaml \
+#        --parameter-overrides Stage=prod
+# 2. Capture WebAclArn output.
+# 3. Update infra/site.yaml CloudFront DistributionConfig to set
+#      WebACLId: <WebAclArn>
+#    and redeploy the site stack in eu-central-1 with ALL existing
+#    parameters preserved.
+# 4. Validate with: curl -I https://gamehub.worldofvpc.online/
+#    and confirm legitimate traffic, /api/* behavior, and CloudWatch
+#    WAF metrics/logs.
+#
+# Cost note: WAF incurs per-ACL, per-rule, and per-request charges.
+# Start with managed baseline rules and tune before adding more.
+# =========================================================
+
+Description: >
+  GameHub - optional edge WAFv2 Web ACL (CLOUDFRONT scope, deploy in us-east-1).
+
+Parameters:
+  Stage:
+    Type: String
+    Default: prod
+    AllowedPattern: "[a-z0-9-]+"
+
+  EnableBotControl:
+    Type: String
+    Default: "false"
+    AllowedValues: ["true", "false"]
+    Description: >
+      Bot Control is higher cost; enable only after baseline validation.
+
+Conditions:
+  UseBotControl: !Equals [!Ref EnableBotControl, "true"]
+
+Resources:
+  WebAcl:
+    Type: AWS::WAFv2::WebACL
+    Properties:
+      Name: !Sub gamehub-${Stage}-edge-waf
+      Description: Baseline managed protections for GameHub CloudFront distribution
+      Scope: CLOUDFRONT
+      DefaultAction:
+        Allow: {}
+      VisibilityConfig:
+        SampledRequestsEnabled: true
+        CloudWatchMetricsEnabled: true
+        MetricName: !Sub gamehub-${Stage}-edge-waf
+      Rules:
+        # Baseline: common web exploits (OWASP-ish categories)
+        - Name: AWSManagedRulesCommonRuleSet
+          Priority: 1
+          OverrideAction:
+            None: {}
+          Statement:
+            ManagedRuleGroupStatement:
+              VendorName: AWS
+              Name: AWSManagedRulesCommonRuleSet
+          VisibilityConfig:
+            SampledRequestsEnabled: true
+            CloudWatchMetricsEnabled: true
+            MetricName: common
+        # Known bad inputs / log4j-style patterns etc.
+        - Name: AWSManagedRulesKnownBadInputsRuleSet
+          Priority: 2
+          OverrideAction:
+            None: {}
+          Statement:
+            ManagedRuleGroupStatement:
+              VendorName: AWS
+              Name: AWSManagedRulesKnownBadInputsRuleSet
+          VisibilityConfig:
+            SampledRequestsEnabled: true
+            CloudWatchMetricsEnabled: true
+            MetricName: known-bad-inputs
+        # IP reputation (helps with noisy scanners)
+        - Name: AWSManagedRulesAmazonIpReputationList
+          Priority: 3
+          OverrideAction:
+            None: {}
+          Statement:
+            ManagedRuleGroupStatement:
+              VendorName: AWS
+              Name: AWSManagedRulesAmazonIpReputationList
+          VisibilityConfig:
+            SampledRequestsEnabled: true
+            CloudWatchMetricsEnabled: true
+            MetricName: ip-reputation
+        - !If
+          - UseBotControl
+          - Name: AWSManagedRulesBotControlRuleSet
+            Priority: 10
+            OverrideAction:
+              None: {}
+            Statement:
+              ManagedRuleGroupStatement:
+                VendorName: AWS
+                Name: AWSManagedRulesBotControlRuleSet
+            VisibilityConfig:
+              SampledRequestsEnabled: true
+              CloudWatchMetricsEnabled: true
+              MetricName: bot-control
+          - !Ref AWS::NoValue
+      Tags:
+        - Key: Project
+          Value: GameHub
+        - Key: Stage
+          Value: !Ref Stage
+
+Outputs:
+  WebAclArn:
+    Description: Attach to CloudFront DistributionConfig.WebACLId (site stack update required).
+    Value: !GetAtt WebAcl.Arn
+    Export:
+      Name: !Sub gamehub-${Stage}-WebAclArn
