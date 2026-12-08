@@ -13,7 +13,7 @@ export INSTANCE_ID=$(aws ec2 describe-instances --region "$AWS_REGION" \
   --query "Reservations[].Instances[].InstanceId" --output text)
 # The site's canonical name. The distribution's own domain name also still
 # answers, with CloudFront's default certificate — see ADR-018.
-export SITE_URL=https://gamehub.worldofvpc.online
+export SITE_URL=http://gamehub.worldofvpc.online.s3-website.eu-central-1.amazonaws.com
 ```
 
 Run a command on the host (no keys, no SSH — IAM decides who may do this):

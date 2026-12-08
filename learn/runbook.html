@@ -37,7 +37,7 @@
     </nav>
     <div class="sidebar-foot">
       <a class="btn btn-primary" href="gamehub-guide.pdf">Download the PDF</a>
-      <a class="btn btn-ghost" href="https://gamehub.worldofvpc.online">Live demo</a>
+      <a class="btn btn-ghost" href="http://gamehub.worldofvpc.online.s3-website.eu-central-1.amazonaws.com">Live demo</a>
       <a class="btn btn-ghost" href="https://github.com/cijostany6-bit/GameHub">GitHub repo</a>
     </div>
   </aside>
@@ -56,7 +56,7 @@ export INSTANCE_ID=$(aws ec2 describe-instances --region &quot;$AWS_REGION&quot;
   --query &quot;Reservations[].Instances[].InstanceId&quot; --output text)
 # The site's canonical name. The distribution's own domain name also still
 # answers, with CloudFront's default certificate — see ADR-018.
-export SITE_URL=https://gamehub.worldofvpc.online</code></pre>
+export SITE_URL=http://gamehub.worldofvpc.online.s3-website.eu-central-1.amazonaws.com</code></pre>
 <p>Run a command on the host (no keys, no SSH — IAM decides who may do this):</p>
 <pre><code class="language-bash">aws ssm send-command --region &quot;$AWS_REGION&quot; --instance-ids &quot;$INSTANCE_ID&quot; \
   --document-name AWS-RunShellScript \

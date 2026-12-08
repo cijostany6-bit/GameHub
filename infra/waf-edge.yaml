@@ -21,7 +21,7 @@ AWSTemplateFormatVersion: "2010-09-09"
 #      WebACLId: <WebAclArn>
 #    and redeploy the site stack in eu-central-1 with ALL existing
 #    parameters preserved.
-# 4. Validate with: curl -I https://gamehub.worldofvpc.online/
+# 4. Validate with: curl -I http://gamehub.worldofvpc.online.s3-website.eu-central-1.amazonaws.com/
 #    and confirm legitimate traffic, /api/* behavior, and CloudWatch
 #    WAF metrics/logs.
 #

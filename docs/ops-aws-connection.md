@@ -124,7 +124,7 @@ aws cloudformation deploy --region "$AWS_REGION" \
   --parameter-overrides \
     Stage=prod \
     InstanceId=<InstanceId> \
-    SiteUrl=https://gamehub.worldofvpc.online \
+    SiteUrl=http://gamehub.worldofvpc.online.s3-website.eu-central-1.amazonaws.com \
     AlarmEmail=<optional-you@example.com>
 ```
 
@@ -170,8 +170,8 @@ Check command output with `aws ssm get-command-invocation --command-id <id> --in
 
 **Readiness/health from your workstation:**
 ```bash
-curl -sS -o /dev/null -w '%{http_code}\n' https://gamehub.worldofvpc.online/
-curl -sS -o /dev/null -w '%{http_code}\n' https://gamehub.worldofvpc.online/api/health
+curl -sS -o /dev/null -w '%{http_code}\n' http://gamehub.worldofvpc.online.s3-website.eu-central-1.amazonaws.com/
+curl -sS -o /dev/null -w '%{http_code}\n' http://gamehub.worldofvpc.online.s3-website.eu-central-1.amazonaws.com/api/health
 ```
 
 ## 6) Observability validation
