@@ -26,16 +26,18 @@
         <li><a href="step-6-kubernetes-gitops.html"><span class="nav-kind">STEP 6</span>Step 6 — Local Kubernetes (kind) + Argo CD ✅ (2026-10-19)</a></li>
         <li><a href="step-7-security-gdpr.html"><span class="nav-kind">STEP 7</span>Step 7 — Security hardening &amp; GDPR ✅ (2026-10-19)</a></li>
         <li><a href="step-8-learn-site.html"><span class="nav-kind">STEP 8</span>Step 8 — /learn Documentation Site + PDF Export ✅ (2026-10-19)</a></li>
+        <li><a href="backup-restore-and-secrets.html"><span class="nav-kind">DOC</span>Backup, restore, and host secrets — readiness plan</a></li>
         <li><a href="decisions.html"><span class="nav-kind">DOC</span>Architecture decisions (ADRs)</a></li>
         <li><a href="glossary.html"><span class="nav-kind">DOC</span>Glossary — every abbreviation in GameHub</a></li>
         <li><a href="load-test.html"><span class="nav-kind">DOC</span>Load test — what a single t3.micro actually does ✅ (2026-10-19)</a></li>
+        <li><a href="ops-aws-connection.html"><span class="nav-kind">DOC</span>AWS connection &amp; operations — GameHub</a></li>
         <li><a href="runbook.html"><span class="nav-kind">DOC</span>Runbook — GameHub (prod)</a></li>
         <li><a href="slo.html"><span class="nav-kind">DOC</span>Service level objectives — GameHub</a></li>
       </ul>
     </nav>
     <div class="sidebar-foot">
       <a class="btn btn-primary" href="gamehub-guide.pdf">Download the PDF</a>
-      <a class="btn btn-ghost" href="https://gamehub.worldofvpc.online">Live demo</a>
+      <a class="btn btn-ghost" href="http://gamehub.worldofvpc.online.s3-website.eu-central-1.amazonaws.com">Live demo</a>
       <a class="btn btn-ghost" href="https://github.com/cijostany6-bit/GameHub">GitHub repo</a>
     </div>
   </aside>
@@ -48,10 +50,10 @@
     Read it online, or download the whole thing as a PDF.</p>
     <div class="hero-actions">
       <a class="btn btn-primary" href="gamehub-guide.pdf">Download the PDF guide</a>
-      <a class="btn btn-ghost" href="https://gamehub.worldofvpc.online">Open the live app</a>
+      <a class="btn btn-ghost" href="http://gamehub.worldofvpc.online.s3-website.eu-central-1.amazonaws.com">Open the live app</a>
     </div>
     <div class="doc-meta">
-      <span class="chip">15 DOCUMENTS</span>
+      <span class="chip">17 DOCUMENTS</span>
       <span class="chip">9 PHASE NOTES</span>
       <span class="chip chip-source">SOURCE OF TRUTH: README + docs/</span>
     </div>
@@ -117,6 +119,12 @@
   <p>The step notes in `docs/` and the `README.md` used to live only as Markdown in</p>
   <span class="card-open">OPEN DOCUMENT →</span>
 </a>
+      <a class="card" href="backup-restore-and-secrets.html">
+  <span class="card-kind">DOC</span>
+  <h3>Backup, restore, and host secrets — readiness plan</h3>
+  <p>**Goal:** point-in-time copy of the block device(s) holding Docker volumes.</p>
+  <span class="card-open">OPEN DOCUMENT →</span>
+</a>
       <a class="card" href="decisions.html">
   <span class="card-kind">DOC</span>
   <h3>Architecture decisions (ADRs)</h3>
@@ -133,6 +141,12 @@
   <span class="card-kind">DOC</span>
   <h3>Load test — what a single t3.micro actually does ✅ (2026-10-19)</h3>
   <p>A load test is only useful if it is honest about what it measured. This one was</p>
+  <span class="card-open">OPEN DOCUMENT →</span>
+</a>
+      <a class="card" href="ops-aws-connection.html">
+  <span class="card-kind">DOC</span>
+  <h3>AWS connection &amp; operations — GameHub</h3>
+  <p>Always pass `--region eu-central-1` for the primary stacks and `--region us-east-1` for `infra/dns.yaml`.</p>
   <span class="card-open">OPEN DOCUMENT →</span>
 </a>
       <a class="card" href="runbook.html">

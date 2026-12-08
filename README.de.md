@@ -23,7 +23,7 @@ Das Projekt wird zu einer Anwendung im Produktionsstil weiterentwickelt: automat
 > schlüssellosem GitHub-OIDC deployt, auf einer eigenen Domain mit
 > ACM-Zertifikat.
 
-**Live-Demo:** <https://gamehub.worldofvpc.online> — lege ein Konto an
+**Live-Demo:** <http://gamehub.worldofvpc.online.s3-website.eu-central-1.amazonaws.com> — lege ein Konto an
 (E-Mail-Bestätigung), melde dich an und spiele. Die Landing Page ist öffentlich;
 der Katalog und die Spiele erfordern einen angemeldeten Spieler.
 
@@ -34,11 +34,11 @@ der Katalog und die Spiele erfordern einen angemeldeten Spieler.
 | ![Die GameHub-Landing-Page: „ENTER THE ARENA“ über einem animierten Sternenfeld](screenshots/home.png) | ![Cyber Strike, eines von zwölf spielbaren Spielen, mit Punktestand, Bestwert und Steuerung](screenshots/game.png) |
 
 Beides sind Aufnahmen der Live-Seite unter
-<https://gamehub.worldofvpc.online> — keine Mockups.
+<http://gamehub.worldofvpc.online.s3-website.eu-central-1.amazonaws.com> — keine Mockups.
 
 **Dokumentation:** Die Schritt-für-Schritt-Dokumentation, die ADRs, das Runbook
 und ein [Glossar aller hier verwendeten Abkürzungen](docs/glossary.md) sind als
-statische Seite unter **<https://gamehub.worldofvpc.online/learn/>**
+statische Seite unter **<http://gamehub.worldofvpc.online.s3-website.eu-central-1.amazonaws.com/learn/>**
 veröffentlicht, das komplette Handbuch zusätzlich als druckbares PDF — jede
 Aussage darin ist auf einen Commit und einen CI-Lauf zurückführbar.
 
@@ -52,37 +52,37 @@ Spieler (Cognito); Startseite und Datenschutzhinweis nicht.
 
 | Seite | URL | Was sie ist |
 |---|---|---|
-| Startseite | <https://gamehub.worldofvpc.online/> | öffentliche Hero-Seite mit animiertem Hintergrund |
-| Katalog | <https://gamehub.worldofvpc.online/games.html> | 12 Spiele, 6 Engines, Kategoriefilter |
-| Spielen | <https://gamehub.worldofvpc.online/play.html> | Canvas, HUD, Punktestand und persönliche Bestleistung |
-| Anmelden | <https://gamehub.worldofvpc.online/signin.html> | Cognito-Anmeldung |
-| Registrieren | <https://gamehub.worldofvpc.online/signup.html> | Registrierung mit E-Mail-Bestätigung |
-| Konto | <https://gamehub.worldofvpc.online/profile.html> | Bestleistungen und Löschung nach DSGVO Art. 17 |
-| Datenschutz | <https://gamehub.worldofvpc.online/privacy.html> | zweisprachiger Hinweis nach DSGVO Art. 13 |
+| Startseite | <http://gamehub.worldofvpc.online.s3-website.eu-central-1.amazonaws.com/> | öffentliche Hero-Seite mit animiertem Hintergrund |
+| Katalog | <http://gamehub.worldofvpc.online.s3-website.eu-central-1.amazonaws.com/games.html> | 12 Spiele, 6 Engines, Kategoriefilter |
+| Spielen | <http://gamehub.worldofvpc.online.s3-website.eu-central-1.amazonaws.com/play.html> | Canvas, HUD, Punktestand und persönliche Bestleistung |
+| Anmelden | <http://gamehub.worldofvpc.online.s3-website.eu-central-1.amazonaws.com/signin.html> | Cognito-Anmeldung |
+| Registrieren | <http://gamehub.worldofvpc.online.s3-website.eu-central-1.amazonaws.com/signup.html> | Registrierung mit E-Mail-Bestätigung |
+| Konto | <http://gamehub.worldofvpc.online.s3-website.eu-central-1.amazonaws.com/profile.html> | Bestleistungen und Löschung nach DSGVO Art. 17 |
+| Datenschutz | <http://gamehub.worldofvpc.online.s3-website.eu-central-1.amazonaws.com/privacy.html> | zweisprachiger Hinweis nach DSGVO Art. 13 |
 
 **Die Dokumentationsseite** — erzeugt aus dieser README und `docs/*.md` durch
 `scripts/build-learn.js`:
 
 | Seite | URL | Was sie ist |
 |---|---|---|
-| Einstieg | <https://gamehub.worldofvpc.online/learn/> | Verzeichnis aller Seiten |
-| Überblick | <https://gamehub.worldofvpc.online/learn/readme.html> | diese README als Webseite |
-| Glossar | <https://gamehub.worldofvpc.online/learn/glossary.html> | jede Abkürzung, erklärt und verortet |
-| Entscheidungen | <https://gamehub.worldofvpc.online/learn/decisions.html> | 18 Architektur-Entscheidungen (ADRs) |
-| Runbook | <https://gamehub.worldofvpc.online/learn/runbook.html> | was zu tun ist, wenn etwas ausfällt |
-| SLOs | <https://gamehub.worldofvpc.online/learn/slo.html> | die Ziele, an denen die Alarme hängen |
-| Lasttest | <https://gamehub.worldofvpc.online/learn/load-test.html> | gemessene `t3.micro`-Ergebnisse |
-| Schritt 0 | <https://gamehub.worldofvpc.online/learn/step-0-reproducible-foundation.html> | reproduzierbares lokales Fundament |
-| Schritt 1 | <https://gamehub.worldofvpc.online/learn/step-1-tests-and-ci.html> | automatisierte Tests + GitHub-Actions-CI |
-| Schritt 2 | <https://gamehub.worldofvpc.online/learn/step-2-gamey-ui.html> | Live-Hintergrund + selbst gehostete Arcade-Fonts |
-| Schritt 3 | <https://gamehub.worldofvpc.online/learn/step-3-real-games.html> | echte spielbare Spiele |
-| Schritt 4 | <https://gamehub.worldofvpc.online/learn/step-4-auth-and-live.html> | echte Authentifizierung + live auf AWS |
-| Schritt 5 | <https://gamehub.worldofvpc.online/learn/step-5-observability.html> | Observability |
-| Schritt 6 | <https://gamehub.worldofvpc.online/learn/step-6-kubernetes-gitops.html> | lokales Kubernetes (kind) + Argo CD |
-| Schritt 7 | <https://gamehub.worldofvpc.online/learn/step-7-security-gdpr.html> | Security-Härtung & DSGVO |
-| Schritt 8 | <https://gamehub.worldofvpc.online/learn/step-8-learn-site.html> | diese Dokumentationsseite + PDF-Export |
-| Gesamtes Handbuch | <https://gamehub.worldofvpc.online/learn/guide.html> | alle Dokumente in Lesereihenfolge |
-| PDF | <https://gamehub.worldofvpc.online/learn/gamehub-guide.pdf> | 79-seitige Druckversion |
+| Einstieg | <http://gamehub.worldofvpc.online.s3-website.eu-central-1.amazonaws.com/learn/> | Verzeichnis aller Seiten |
+| Überblick | <http://gamehub.worldofvpc.online.s3-website.eu-central-1.amazonaws.com/learn/readme.html> | diese README als Webseite |
+| Glossar | <http://gamehub.worldofvpc.online.s3-website.eu-central-1.amazonaws.com/learn/glossary.html> | jede Abkürzung, erklärt und verortet |
+| Entscheidungen | <http://gamehub.worldofvpc.online.s3-website.eu-central-1.amazonaws.com/learn/decisions.html> | 18 Architektur-Entscheidungen (ADRs) |
+| Runbook | <http://gamehub.worldofvpc.online.s3-website.eu-central-1.amazonaws.com/learn/runbook.html> | was zu tun ist, wenn etwas ausfällt |
+| SLOs | <http://gamehub.worldofvpc.online.s3-website.eu-central-1.amazonaws.com/learn/slo.html> | die Ziele, an denen die Alarme hängen |
+| Lasttest | <http://gamehub.worldofvpc.online.s3-website.eu-central-1.amazonaws.com/learn/load-test.html> | gemessene `t3.micro`-Ergebnisse |
+| Schritt 0 | <http://gamehub.worldofvpc.online.s3-website.eu-central-1.amazonaws.com/learn/step-0-reproducible-foundation.html> | reproduzierbares lokales Fundament |
+| Schritt 1 | <http://gamehub.worldofvpc.online.s3-website.eu-central-1.amazonaws.com/learn/step-1-tests-and-ci.html> | automatisierte Tests + GitHub-Actions-CI |
+| Schritt 2 | <http://gamehub.worldofvpc.online.s3-website.eu-central-1.amazonaws.com/learn/step-2-gamey-ui.html> | Live-Hintergrund + selbst gehostete Arcade-Fonts |
+| Schritt 3 | <http://gamehub.worldofvpc.online.s3-website.eu-central-1.amazonaws.com/learn/step-3-real-games.html> | echte spielbare Spiele |
+| Schritt 4 | <http://gamehub.worldofvpc.online.s3-website.eu-central-1.amazonaws.com/learn/step-4-auth-and-live.html> | echte Authentifizierung + live auf AWS |
+| Schritt 5 | <http://gamehub.worldofvpc.online.s3-website.eu-central-1.amazonaws.com/learn/step-5-observability.html> | Observability |
+| Schritt 6 | <http://gamehub.worldofvpc.online.s3-website.eu-central-1.amazonaws.com/learn/step-6-kubernetes-gitops.html> | lokales Kubernetes (kind) + Argo CD |
+| Schritt 7 | <http://gamehub.worldofvpc.online.s3-website.eu-central-1.amazonaws.com/learn/step-7-security-gdpr.html> | Security-Härtung & DSGVO |
+| Schritt 8 | <http://gamehub.worldofvpc.online.s3-website.eu-central-1.amazonaws.com/learn/step-8-learn-site.html> | diese Dokumentationsseite + PDF-Export |
+| Gesamtes Handbuch | <http://gamehub.worldofvpc.online.s3-website.eu-central-1.amazonaws.com/learn/guide.html> | alle Dokumente in Lesereihenfolge |
+| PDF | <http://gamehub.worldofvpc.online.s3-website.eu-central-1.amazonaws.com/learn/gamehub-guide.pdf> | 79-seitige Druckversion |
 
 ---
 
@@ -644,7 +644,7 @@ aws cloudformation deploy --region "$AWS_REGION" \
   --parameter-overrides \
     Stage=prod \
     InstanceId=<ec2 instance id> \
-    SiteUrl=https://gamehub.worldofvpc.online \
+    SiteUrl=http://gamehub.worldofvpc.online.s3-website.eu-central-1.amazonaws.com \
     AlarmEmail=<you@example.com>
 ```
 

@@ -1,0 +1,60 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >
+  GameHub static frontend and /learn documentation on a public S3 website
+  endpoint (cijo26). HTTP only. No CloudFront, ACM or Route 53: CloudFront
+  account verification currently returns 403. See
+  docs/CIJO26-STATIC-HOSTING.md in the workspace root for the URLs, upload
+  commands and the HTTPS follow-up plan.
+
+Parameters:
+  BucketName:
+    Type: String
+    Default: gamehub.worldofvpc.online
+    Description: >
+      Exact S3 bucket name. For a Route 53 alias to an S3 website endpoint the
+      bucket name must match the DNS record name exactly.
+
+Resources:
+  StaticSiteBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      BucketName: !Ref BucketName
+      WebsiteConfiguration:
+        IndexDocument: index.html
+        # The site has no server-side router; unknown paths fall back to the
+        # landing page (the same behaviour as site.yaml's error responses).
+        ErrorDocument: index.html
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault:
+              SSEAlgorithm: AES256
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: false
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: false
+      Tags:
+        - Key: Project
+          Value: GameHub
+
+  StaticSiteBucketPolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref StaticSiteBucket
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Sid: PublicReadObjectsForWebsiteEndpoint
+            Effect: Allow
+            Principal: "*"
+            Action: s3:GetObject
+            Resource: !Sub "${StaticSiteBucket.Arn}/*"
+
+Outputs:
+  WebsiteURL:
+    Description: HTTP-only S3 website endpoint for GameHub (including /learn/).
+    Value: !GetAtt StaticSiteBucket.WebsiteURL
+
+  BucketName:
+    Description: Bucket that receives the GameHub static assets.
+    Value: !Ref StaticSiteBucket

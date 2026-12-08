@@ -204,7 +204,7 @@ a paid tier.
 ## Reproduce it
 
 ```bash
-make load-test SITE_URL=https://gamehub.worldofvpc.online REQUESTS=2000 CONCURRENCY=20
+make load-test SITE_URL=http://gamehub.worldofvpc.online.s3-website.eu-central-1.amazonaws.com REQUESTS=2000 CONCURRENCY=20
 
 # authenticated (the API then reaches MySQL); get an ID token first, e.g. with
 # scripts/verify-gdpr.sh's sign-in steps, then:

@@ -2,3 +2,12 @@ node_modules/
 .DS_Store
 .env
 build/
+
+# secrets / local env (protection-ready)
+.env.*
+*.pem
+*.key
+
+# python / virtualenv
+.venv/
+__pycache__/

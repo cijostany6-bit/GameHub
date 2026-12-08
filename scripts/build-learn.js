@@ -35,7 +35,7 @@ const PROJECT = {
   title: "GameHub",
   tagline: "A Futuristic Gaming Platform Built with AWS & DevOps",
   repo: "https://github.com/cijostany6-bit/GameHub",
-  live: "https://gamehub.worldofvpc.online",
+  live: "http://gamehub.worldofvpc.online.s3-website.eu-central-1.amazonaws.com",
   pdf: "gamehub-guide.pdf",
 };
 
